@@ -1,5 +1,6 @@
 package io.github.hurelhuyag.jpa;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -17,13 +18,13 @@ public interface ExtendedJpaRepository<Entity, Id> extends JpaRepositoryImplemen
      */
     Entity persist(Entity entity);
 
-    default List<Entity> findAll(List<Criteria> filters, String entityGraph, Sort sort) {
+    default List<Entity> findAll(List<Criteria> filters, @Nullable String entityGraph, Sort sort) {
         return findAll(filters, entityGraph, sort, -1);
     }
 
-    List<Entity> findAll(List<Criteria> filters, String entityGraph, Sort sort, int limit);
+    List<Entity> findAll(List<Criteria> filters, @Nullable String entityGraph, Sort sort, int limit);
 
-    Page<Entity> findAll(List<Criteria> filters, String entityGraph, Pageable pageable);
+    Page<Entity> findAll(List<Criteria> filters, @Nullable String entityGraph, Pageable pageable);
 
     /**
      * Like {@link #findAll(List, String, Pageable)} but skips the count query.
@@ -31,5 +32,5 @@ public interface ExtendedJpaRepository<Entity, Id> extends JpaRepositoryImplemen
      * without a separate {@code COUNT(*)}. Prefer this for large tables
      * when the caller only needs "is there a next page?" rather than total count.
      */
-    Slice<Entity> findSlice(List<Criteria> filters, String entityGraph, Pageable pageable);
+    Slice<Entity> findSlice(List<Criteria> filters, @Nullable String entityGraph, Pageable pageable);
 }

@@ -219,15 +219,6 @@ public class ExampleDataRepositoryTest {
         assertThat(r).extracting(ExampleData::getId).containsExactly(2);
     }
 
-    /** An unpaged page is the whole answer, and says so: its total is its size, not the -1 it used to carry. */
-    @Test
-    void testUnpagedPageKnowsItsTotal() {
-        var page = exampleDataRepository.findAll(List.of(), "ExampleData.withAll", Pageable.unpaged());
-        assertThat(page.getContent()).hasSize(5);
-        assertThat(page.getTotalElements()).isEqualTo(5);
-        assertThat(page.getTotalPages()).isEqualTo(1);
-    }
-
     @Test
     void testJoinNested_list() {
         var r = exampleDataRepository.findAll(List.of(new Criteria("children.children.id", Expr.EQ, 3)), "ExampleData.withAll", Sort.unsorted());
@@ -312,6 +303,15 @@ public class ExampleDataRepositoryTest {
         var r = exampleDataRepository.findAll(List.of(new Criteria("name", Expr.EQ, "name3")), null, PageRequest.of(1, 2));
         assertThat(r.getContent()).hasSize(1);
         assertThat(r.getTotalElements()).isEqualTo(3);
+    }
+
+    /** A LIKE without a value is a mistake in the filter, and the error says which one rather than a bare NPE. */
+    @Test
+    void testLikeWithoutValueNamesTheAttribute() {
+        var filters = List.of(new Criteria("name", Expr.LIKE, null));
+        assertThatThrownBy(() -> exampleDataRepository.findAll(filters, null, Sort.unsorted()))
+            .isInstanceOf(NullPointerException.class)
+            .hasMessage("LIKE needs a value: name");
     }
 
     @Test

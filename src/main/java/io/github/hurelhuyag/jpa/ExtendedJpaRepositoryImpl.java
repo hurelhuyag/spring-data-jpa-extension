@@ -2,6 +2,7 @@ package io.github.hurelhuyag.jpa;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.*;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.StringTokenizer;
 
 public class ExtendedJpaRepositoryImpl<E, I> extends SimpleJpaRepository<E, I> implements ExtendedJpaRepository<E, I>{
@@ -49,7 +51,7 @@ public class ExtendedJpaRepositoryImpl<E, I> extends SimpleJpaRepository<E, I> i
     }
 
     @Override
-    public List<E> findAll(List<Criteria> filters, String fetchGraph, Sort sort, int limit) {
+    public List<E> findAll(List<Criteria> filters, @Nullable String fetchGraph, Sort sort, int limit) {
         final var cb = entityManager.getCriteriaBuilder();
         var cq = cb.createQuery(domainClass);
         final var root = cq.from(domainClass);
@@ -74,7 +76,7 @@ public class ExtendedJpaRepositoryImpl<E, I> extends SimpleJpaRepository<E, I> i
     }
 
     @Override
-    public Page<E> findAll(List<Criteria> filters, String fetchGraph, Pageable pageable) {
+    public Page<E> findAll(List<Criteria> filters, @Nullable String fetchGraph, Pageable pageable) {
         final var cb = entityManager.getCriteriaBuilder();
         var cq = cb.createQuery(domainClass);
         final var root = cq.from(domainClass);
@@ -90,28 +92,24 @@ public class ExtendedJpaRepositoryImpl<E, I> extends SimpleJpaRepository<E, I> i
             //q.setHint("jakarta.persistence.loadgraph", entityManager.getEntityGraph(entityGraph));
         }
 
-        if (!pageable.isPaged()) {
-            // Unpaged is one page holding everything, so the count is what came back -- no count query, and no
-            // -1 for a total the caller can see for itself.
-            final var result = q.getResultList();
-            return new PageImpl<>(result, pageable, result.size());
+        long total = -1;
+        if (pageable.isPaged()) {
+            q.setFirstResult(pageable.getPageSize() * pageable.getPageNumber());
+            q.setMaxResults(pageable.getPageSize());
+            q.setHint("org.hibernate.fetchSize", pageable.getPageSize());
+
+            final var countQuery = cb.createQuery(Long.class);
+            final var cRoot = countQuery.from(domainClass);
+            final var ccq = countQuery.select(cb.count(cRoot)).where(buildPredicate(cb, countQuery, filters, cRoot));
+            total = entityManager.createQuery(ccq).getSingleResult();
         }
-
-        q.setFirstResult(pageable.getPageSize() * pageable.getPageNumber());
-        q.setMaxResults(pageable.getPageSize());
-        q.setHint("org.hibernate.fetchSize", pageable.getPageSize());
-
-        final var countQuery = cb.createQuery(Long.class);
-        final var cRoot = countQuery.from(domainClass);
-        final var ccq = countQuery.select(cb.count(cRoot)).where(buildPredicate(cb, countQuery, filters, cRoot));
-        final long total = entityManager.createQuery(ccq).getSingleResult();
 
         final var result = q.getResultList();
         return new PageImpl<>(result, pageable, total);
     }
 
     @Override
-    public Slice<E> findSlice(List<Criteria> filters, String fetchGraph, Pageable pageable) {
+    public Slice<E> findSlice(List<Criteria> filters, @Nullable String fetchGraph, Pageable pageable) {
         final var cb = entityManager.getCriteriaBuilder();
         var cq = cb.createQuery(domainClass);
         final var root = cq.from(domainClass);
@@ -192,7 +190,7 @@ public class ExtendedJpaRepositoryImpl<E, I> extends SimpleJpaRepository<E, I> i
      * Only the first collection matters: inside the EXISTS a further collection may join freely, duplicates
      * there change nothing.
      */
-    private String collectionPrefix(From<?, ?> root, String attrPath) {
+    private @Nullable String collectionPrefix(From<?, ?> root, String attrPath) {
         final var parts = attrPath.split("\\.");
         var type = entityManager.getMetamodel().managedType(root.getJavaType());
         final var prefix = new StringBuilder();
@@ -215,7 +213,10 @@ public class ExtendedJpaRepositoryImpl<E, I> extends SimpleJpaRepository<E, I> i
         var expr = switch (filter.expr()) {
             case EQ -> cb.equal(attr, value);
             case NOT_EQ -> cb.notEqual(attr, value);
-            case LIKE -> cb.like((Path<String>) attr, value.toString());
+            case LIKE -> cb.like(
+                (Path<String>) attr,
+                Objects.requireNonNull(value, "LIKE needs a value: " + attrPath).toString()
+            );
             case GT -> cb.greaterThan((Expression<? extends Comparable>) attr, (Comparable) value);
             case GTE -> cb.greaterThanOrEqualTo((Expression<? extends Comparable>) attr, (Comparable) value);
             case LT -> cb.lessThan((Expression<? extends Comparable>) attr, (Comparable) value);

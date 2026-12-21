@@ -1,5 +1,7 @@
 package io.github.hurelhuyag.jpa;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.regex.Pattern;
 
 /**
@@ -8,7 +10,7 @@ import java.util.regex.Pattern;
  * @param expr expression
  * @param arg argument which type is matched to attr type
  */
-public record Criteria(String attr, Expr expr, Object arg) {
+public record Criteria(String attr, Expr expr, @Nullable Object arg) {
 
     private static final Pattern PATTERN_ATTR = Pattern.compile("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z_][a-zA-Z0-9_]*)*");
 
