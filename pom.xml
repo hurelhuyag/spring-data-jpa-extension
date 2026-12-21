@@ -13,7 +13,7 @@
 
     <groupId>io.github.hurelhuyag</groupId>
     <artifactId>spring-data-jpa-extension</artifactId>
-    <version>1.0.7</version>
+    <version>1.1.0-SNAPSHOT</version>
     <name>spring-data-jpa-extension</name>
     <description>the missing feature from spring-data-jpa</description>
     <url>https://github.com/hurelhuyag/spring-data-jpa-extension</url>
@@ -38,20 +38,6 @@
     <properties>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-
-        <!--
-          Signing, as the `central` profile below uses it.
-
-          Empty key name by default, which tells gpg to sign with its default secret key. That is what CI wants:
-          the workflow imports exactly one key, so naming it would only be one more secret to keep in step. Pass
-          -Dgpg.keyname=<key> to sign with a particular key on a machine that holds several.
-
-          The passphrase is read from a settings.xml server rather than a property, so it never appears on a
-          command line. `gpg.passphrase` is the id actions/setup-java writes it under, and is also the plugin's
-          own default; override it if your local settings.xml keeps the passphrase somewhere else.
-        -->
-        <gpg.keyname/>
-        <gpg.passphraseServerId>gpg.passphrase</gpg.passphraseServerId>
     </properties>
 
     <dependencies>
@@ -187,14 +173,20 @@
                 </repository>
             </distributionManagement>
         </profile>
+        <!-- Signing and the upload to central.sonatype.com, for .github/workflows/release.yml -->
         <profile>
             <id>central</id>
             <build>
                 <plugins>
+                    <!--
+                        The key and its passphrase come from outside: in the release workflow, the only key in the
+                        runner's keyring and MAVEN_GPG_PASSPHRASE, which 3.2 reads by itself; on a laptop,
+                        -Dgpg.keyname=... and the same environment variable.
+                    -->
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-gpg-plugin</artifactId>
-                        <version>3.1.0</version>
+                        <version>3.2.7</version>
                         <executions>
                             <execution>
                                 <id>sign-artifacts</id>
@@ -203,8 +195,6 @@
                                     <goal>sign</goal>
                                 </goals>
                                 <configuration>
-                                    <keyname>${gpg.keyname}</keyname>
-                                    <passphraseServerId>${gpg.passphraseServerId}</passphraseServerId>
                                     <gpgArguments>
                                         <gpgArgument>--pinentry-mode</gpgArgument>
                                         <gpgArgument>loopback</gpgArgument>
@@ -216,7 +206,7 @@
                     <plugin>
                         <groupId>org.sonatype.central</groupId>
                         <artifactId>central-publishing-maven-plugin</artifactId>
-                        <version>0.8.0</version>
+                        <version>0.11.0</version>
                         <extensions>true</extensions>
                         <configuration>
                             <publishingServerId>central</publishingServerId>
